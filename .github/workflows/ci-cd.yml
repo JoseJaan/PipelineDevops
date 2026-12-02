@@ -1,0 +1,79 @@
+name: ci-cd
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/pipelinedevops
+  TAG: ${{ github.sha }}
+  NOMAD_VERSION: "1.9.7"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -v
+
+  build:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t $IMAGE:$TAG -t $IMAGE:latest .
+      - run: docker image inspect $IMAGE:$TAG
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - run: docker push $IMAGE:$TAG
+      - run: docker push $IMAGE:latest
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Criar cluster Kubernetes (kind)
+        uses: helm/kind-action@v1
+
+      - name: Deploy no Kubernetes
+        run: |
+          kubectl apply -f k8s/
+          kubectl set image deployment/pipelinedevops app=$IMAGE:$TAG
+          kubectl rollout status deployment/pipelinedevops --timeout=180s
+          kubectl get pods,svc
+
+      - name: Validar deploy no Kubernetes
+        run: |
+          kubectl port-forward svc/pipelinedevops 8081:80 &
+          curl -sf --retry 10 --retry-connrefused --retry-delay 2 http://localhost:8081/hello
+
+      - name: Instalar Nomad
+        run: |
+          curl -sSLo nomad.zip https://releases.hashicorp.com/nomad/${NOMAD_VERSION}/nomad_${NOMAD_VERSION}_linux_amd64.zip
+          unzip nomad.zip
+          sudo mv nomad /usr/local/bin/
+          nomad version
+
+      - name: Subir agente Nomad (modo dev)
+        run: |
+          sudo nomad agent -dev > nomad.log 2>&1 &
+          for i in $(seq 1 30); do nomad node status && break; sleep 2; done
+
+      - name: Deploy no Nomad
+        run: |
+          nomad job run -var image=$IMAGE:$TAG nomad/app.nomad.hcl
+          nomad job status pipelinedevops
+
+      - name: Validar deploy no Nomad
+        run: curl -sf --retry 10 --retry-connrefused --retry-delay 2 http://localhost:8080/hello

@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pipelinedevops
+  labels:
+    app: pipelinedevops
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: pipelinedevops
+  template:
+    metadata:
+      labels:
+        app: pipelinedevops
+    spec:
+      containers:
+        - name: app
+          image: joseaaneto/pipelinedevops:latest
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi

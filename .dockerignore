@@ -1,0 +1,7 @@
+.git
+.github
+tests
+k8s
+nomad
+__pycache__
+.pytest_cache
