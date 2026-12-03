@@ -1,6 +1,6 @@
 # PipelineDevops
 
-Microsserviço em Python/FastAPI com pipeline de CI/CD no GitHub Actions e deploy em Kubernetes e Nomad.
+Microsserviço em Python/FastAPI com pipeline de CI/CD no GitHub Actions e deploy em Kubernetes e Nomad!
 
 ## Aplicação
 
