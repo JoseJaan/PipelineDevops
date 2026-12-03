@@ -56,7 +56,7 @@ jobs:
       - name: Validar deploy no Kubernetes
         run: |
           kubectl port-forward svc/pipelinedevops 8081:80 &
-          curl -sf --retry 10 --retry-connrefused --retry-delay 2 http://localhost:8081/hello
+          curl -sf -w '\n' --retry 10 --retry-connrefused --retry-delay 2 http://localhost:8081/hello
 
       - name: Instalar Nomad
         run: |
@@ -75,4 +75,4 @@ jobs:
           nomad job status pipelinedevops
 
       - name: Validar deploy no Nomad
-        run: curl -sf --retry 10 --retry-connrefused --retry-delay 2 http://localhost:8080/hello
+        run: curl -sf -w '\n' --retry 10 --retry-connrefused --retry-delay 2 http://localhost:8080/hello
